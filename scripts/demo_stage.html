@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Demo stage</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#eef1f5;
+font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#172033}
+#shell{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border:1px solid #d4dae4;
+box-shadow:0 22px 60px rgba(23,32,51,.16);overflow:hidden;opacity:0;transition:opacity .4s ease}
+#app-frame{display:block;border:0;background:#fff}
+#card{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#f6f7f9;opacity:0;
+transition:opacity .4s ease}
+#panel{width:min(1120px,86vw);background:#fff;border:1px solid #e2e5ea;border-radius:10px;padding:70px 82px;
+box-shadow:0 8px 28px rgba(30,45,70,.06)}
+#eyebrow{font-size:20px;font-weight:650;color:#1f4fd8;margin-bottom:22px}
+#card h1{font-size:52px;line-height:1.12;letter-spacing:-.025em;margin:0 0 22px;font-weight:660}
+#subtitle{font-size:25px;line-height:1.45;color:#556174;margin:0}
+#rule{width:58px;height:4px;background:#1f4fd8;border-radius:2px;margin-top:38px}
+#caption{position:absolute;left:50%;bottom:18px;transform:translate(-50%,8px);max-width:900px;padding:12px 22px;
+background:#fff;border:1px solid #d8dee7;border-radius:8px;box-shadow:0 5px 18px rgba(23,32,51,.12);
+font-size:22px;line-height:1.3;font-weight:550;color:#172033;opacity:0;transition:opacity .25s ease,transform .25s ease;
+white-space:nowrap}
+#caption.show{opacity:1;transform:translate(-50%,0)}
+#cursor{position:fixed;left:960px;top:540px;width:16px;height:16px;border-radius:50%;background:#1f4fd8;
+border:3px solid #fff;box-shadow:0 2px 9px rgba(10,25,50,.35);z-index:10000;pointer-events:none;opacity:0;
+transform:translate(-50%,-50%);transition:opacity .2s ease}
+#cursor.show{opacity:1}
+.ripple{position:fixed;width:18px;height:18px;border:2px solid #1f4fd8;border-radius:50%;z-index:9999;
+pointer-events:none;transform:translate(-50%,-50%);animation:ripple .45s ease-out forwards}
+@keyframes ripple{to{width:72px;height:72px;opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<div id="shell"><iframe id="app-frame" title="Demo screen"></iframe></div>
+<div id="card"><div id="panel"><div id="eyebrow"></div><h1 id="card-title"></h1>
+<p id="subtitle"></p><div id="rule"></div></div></div>
+<div id="caption"></div><div id="cursor"></div>
+<script>
+const shell=document.getElementById('shell'), frame=document.getElementById('app-frame');
+const card=document.getElementById('card'), cursor=document.getElementById('cursor');
+const caption=document.getElementById('caption');
+const pos={x:960,y:540};
+let cardTimer=null;
+window.__demo={
+  async showFrame(src,mode){
+    card.style.opacity='0'; await new Promise(r=>setTimeout(r,180)); card.style.display='none';
+    const phone=mode==='phone';
+    const w=phone?390:1440, h=phone?844:900, pad=phone?12:0;
+    shell.style.width=w+'px'; shell.style.height=h+'px'; shell.style.padding=pad+'px';
+    shell.style.borderRadius=phone?'28px':'12px';
+    shell.style.top=phone?'calc(50% - 26px)':'50%';
+    shell.style.transform=`translate(-50%,-50%) scale(${phone?1.12:1})`;
+    frame.style.width=w+'px'; frame.style.height=h+'px';
+    frame.style.borderRadius=phone?'17px':'11px';
+    shell.style.display='block'; shell.style.opacity='0';
+    await new Promise(resolve=>{frame.onload=()=>resolve(); frame.src=src+(src.includes('?')?'&':'?')+'demo='+Date.now();});
+    shell.style.opacity='1'; cursor.classList.add('show');
+    pos.x=960; pos.y=540; cursor.style.left=pos.x+'px'; cursor.style.top=pos.y+'px';
+  },
+  setCard(eyebrow,title,subtitle){
+    shell.style.opacity='0'; cursor.classList.remove('show'); clearTimeout(cardTimer);
+    cardTimer=setTimeout(()=>{shell.style.display='none';},220);
+    document.getElementById('eyebrow').textContent=eyebrow;
+    document.getElementById('card-title').textContent=title;
+    document.getElementById('subtitle').textContent=subtitle;
+    card.style.display='flex'; card.style.opacity='0';
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{card.style.opacity='1';}));
+  },
+  async closing(eyebrow,title,subtitle){
+    shell.style.opacity='0'; await new Promise(r=>setTimeout(r,360)); shell.style.display='none';
+    this.setCard(eyebrow,title,subtitle);
+    card.style.opacity='1';
+  },
+  setCaption(text){caption.textContent=text; caption.classList.toggle('show',Boolean(text));},
+  setCursor(x,y){pos.x=x;pos.y=y;cursor.style.left=x+'px';cursor.style.top=y+'px';cursor.classList.add('show');},
+  async moveCursor(x,y,ms=650){
+    cursor.classList.add('show');
+    const sx=pos.x,sy=pos.y,start=performance.now();
+    await new Promise(resolve=>{
+      const step=now=>{
+        const t=Math.min((now-start)/ms,1), e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+        this.setCursor(sx+(x-sx)*e,sy+(y-sy)*e);
+        if(t<1) requestAnimationFrame(step); else resolve();
+      }; requestAnimationFrame(step);
+    });
+  },
+  ripple(x,y){const el=document.createElement('div');el.className='ripple';el.style.left=x+'px';
+    el.style.top=y+'px';document.body.appendChild(el);el.addEventListener('animationend',()=>el.remove());},
+  hideCursor(){cursor.classList.remove('show');}
+};
+</script></body></html>
