@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f7f9">
+  <meta name="description" content="Report a power outage to Grid Alert.">
+  <link rel="manifest" href="/static/manifest.json">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Grid Alert">
+  <title>Report an outage — Grid Alert</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body data-page="report">
+
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-bolt" viewBox="0 0 24 24">
+      <path d="M13.2 2 4 14.2h5.6L8 22l9.4-12.4h-5.6L13.2 2Z" fill="currentColor"/>
+    </symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24">
+      <path d="M12 21s6.5-6.1 6.5-11a6.5 6.5 0 1 0-13 0C5.5 14.9 12 21 12 21Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+      <circle cx="12" cy="10" r="2.4" fill="none" stroke="currentColor" stroke-width="1.6"/>
+    </symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8.4" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <path d="M12 7.4v5l3 1.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="page">
+
+  <header class="app-header">
+    <div class="brand">
+      <span class="brand-mark">
+        <svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg>
+      </span>
+      <span class="brand-name">Grid Alert</span>
+    </div>
+    <span class="conn" id="link-chip" data-state="connecting">
+      <span class="dot"></span><span id="link-text">Connecting…</span>
+    </span>
+  </header>
+
+  <main>
+    <h1 class="title">Report an outage</h1>
+    <p class="lead">Tell us about a power cut. Your report goes straight to the operations team.</p>
+    <p class="meta-line">Simulated grid · <span id="area-count">—</span> areas · data as of <span id="now-date">—</span></p>
+
+    <form class="card form" id="report-form" novalidate>
+
+      <div class="field">
+        <div class="field-head">
+          <label class="field-label" for="area">Area</label>
+          <span class="field-hint" id="area-hint">Loading…</span>
+        </div>
+        <select class="field-input" id="area" name="area" required>
+          <option value="">Loading areas…</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <span class="field-label">Your location</span>
+        <button type="button" class="btn btn-secondary" id="locate">
+          <svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>
+          <span>Use my location</span>
+        </button>
+        <div class="location-info">
+          <span id="geo-source">Area centre</span>
+          <span id="coords">—</span>
+        </div>
+        <p class="notice" id="geo-note" hidden></p>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="meter">Meter number</label>
+        <input class="field-input" id="meter" name="meter" type="text" inputmode="text"
+               autocomplete="off" spellcheck="false" placeholder="MTR-12-003" required>
+        <p class="field-help">You'll find it printed on your meter, for example MTR-12-003.</p>
+      </div>
+
+      <div class="field">
+        <div class="field-head">
+          <label class="field-label" for="note">Note</label>
+          <span class="field-hint">Optional</span>
+        </div>
+        <textarea class="field-input" id="note" name="note" rows="3" maxlength="140"
+                  placeholder="For example: a transformer is sparking and the whole street is dark."></textarea>
+      </div>
+
+      <p class="form-error" id="form-error" role="alert" hidden></p>
+    </form>
+
+    <section class="card receipt" id="receipt" hidden aria-live="polite">
+      <div class="receipt-top">
+        <div>
+          <p class="card-label">Report number</p>
+          <p class="report-id"><span class="hash">#</span><span class="num" id="report-id">0</span></p>
+        </div>
+        <span class="badge" id="status-badge">
+          <span class="badge-dot"></span><span id="status-text">Received</span>
+        </span>
+      </div>
+
+      <p class="hotspot-note" id="conf-hotspot"></p>
+
+      <p class="eta" id="eta" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>
+        <span>Crew ETA <span class="num" id="eta-value">0.0</span> h</span>
+      </p>
+
+      <dl class="details">
+        <div><dt>Area</dt><dd id="conf-area">—</dd></div>
+        <div><dt>Likely cause</dt><dd id="conf-cause">—</dd></div>
+        <div><dt>Reported</dt><dd id="conf-time">—</dd></div>
+      </dl>
+
+      <p class="poll-note" id="poll-note"><span class="dot dot-cyan"></span> Updating automatically</p>
+    </section>
+
+    <p class="foot">This is a demonstration system with simulated data. No real meters, crews or power grids are involved.</p>
+  </main>
+</div>
+
+<div class="cta-bar">
+  <button class="btn btn-primary" id="submit" type="submit" form="report-form">
+    <svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg>
+    <span id="cta-label">Report outage</span>
+  </button>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="/static/report.js"></script>
+</body>
+</html>
