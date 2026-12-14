@@ -124,7 +124,5 @@ in another terminal.
 
 ## Documentation
 
-- `SPEC.md` — product and technical requirements
 - `REPORT_NOTES.md` — architecture, data flow, model metrics and assumptions
-- `RUNBOOK.md` — environment and operating notes
 - `PROGRESS.md` — build phases and verification history
