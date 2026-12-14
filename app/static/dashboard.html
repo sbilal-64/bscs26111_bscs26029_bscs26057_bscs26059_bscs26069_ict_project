@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f9">
+  <meta name="description" content="Grid Alert operator dashboard: ranking, dispatch and fix monitoring.">
+  <title>Operator dashboard — Grid Alert</title>
+  <link rel="stylesheet" href="/static/vendor/leaflet.css">
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/dashboard.css">
+</head>
+<body data-page="dashboard">
+
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-bolt" viewBox="0 0 24 24">
+      <path d="M13.2 2 4 14.2h5.6L8 22l9.4-12.4h-5.6L13.2 2Z" fill="currentColor"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="admin">
+
+  <header class="admin-header">
+    <div class="brand">
+      <span class="brand-mark">
+        <svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg>
+      </span>
+      <span class="brand-name">Grid Alert</span>
+    </div>
+    <div class="header-meta">
+      <span class="meta-item"><span class="conn-dot ok" id="live-dot"></span><span id="conn-text">Live</span></span>
+      <span class="meta-item">Last updated <strong id="last-updated">—</strong> · <span id="updated-ago">—</span></span>
+      <span class="meta-item">Simulated date <strong id="sim-date">—</strong></span>
+      <span class="badge-neutral">Synthetic data</span>
+    </div>
+  </header>
+
+  <div class="page-title-row">
+    <div>
+      <h1>Operator dashboard</h1>
+      <p class="lead">Risk ranking, dispatch status and fix monitoring for the simulated grid.</p>
+    </div>
+    <a class="btn btn-secondary btn-sm" href="/report">Open citizen app</a>
+  </div>
+
+  <div class="error-bar" id="error-bar" hidden>
+    <span id="error-text">Could not load dashboard data.</span>
+    <button class="btn btn-secondary btn-sm" id="retry" type="button">Retry</button>
+  </div>
+
+  <section class="stat-row">
+    <div class="stat"><span class="stat-label">High-risk areas</span><span class="stat-value" id="stat-high">—</span></div>
+    <div class="stat"><span class="stat-label">Open reports</span><span class="stat-value" id="stat-open">—</span></div>
+    <div class="stat"><span class="stat-label">Areas with a fix</span><span class="stat-value" id="stat-fixed">—</span></div>
+    <div class="stat"><span class="stat-label">Model AUC</span><span class="stat-value" id="stat-auc">—</span></div>
+  </section>
+
+  <div class="grid">
+
+    <section class="card span-8">
+      <div class="card-head">
+        <h2>Area map</h2>
+        <span class="card-note">Circle size = customers · colour = risk tier</span>
+      </div>
+      <div class="map-wrap">
+        <div id="map"></div>
+        <div class="map-note" id="map-note" hidden>Map tiles unavailable — showing area positions only.</div>
+      </div>
+      <div class="map-legend">
+        <span><i class="legend-dot low"></i>Low</span>
+        <span><i class="legend-dot medium"></i>Medium</span>
+        <span><i class="legend-dot high"></i>High</span>
+      </div>
+    </section>
+
+    <section class="card span-4">
+      <div class="card-head">
+        <h2>Storm simulator</h2>
+        <span class="card-note" id="sim-status">Baseline conditions</span>
+      </div>
+      <div class="slider-row">
+        <div class="slider-head">
+          <label for="rain">Rainfall</label>
+          <output id="rain-value" for="rain">0 mm</output>
+        </div>
+        <input type="range" id="rain" min="0" max="90" step="1" value="0">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head">
+          <label for="wind">Wind</label>
+          <output id="wind-value" for="wind">0 kph</output>
+        </div>
+        <input type="range" id="wind" min="0" max="60" step="1" value="0">
+      </div>
+      <button class="btn btn-secondary btn-sm" id="reset-weather" type="button">Reset to baseline</button>
+      <p class="hint">Sliders apply automatically and re-rank every area. Capped at the reference storm (90 mm, 60 kph).</p>
+    </section>
+
+    <section class="card span-12">
+      <div class="card-head">
+        <h2>Ranked areas</h2>
+        <span class="card-note" id="table-count">—</span>
+      </div>
+      <div class="table-wrap">
+        <table class="ranking">
+          <thead>
+            <tr>
+              <th class="num">#</th>
+              <th>Area</th>
+              <th>Zone</th>
+              <th class="num">Outage risk</th>
+              <th class="num">Expected</th>
+              <th class="num">Impact</th>
+              <th>Tier</th>
+              <th>Cause</th>
+              <th>Recommended fix</th>
+              <th class="num">Cost (PKR)</th>
+              <th class="num">Benefit/cost</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="ranking-body">
+            <tr><td colspan="12" class="empty">Loading areas…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card span-5">
+      <div class="card-head">
+        <h2>Live reports</h2>
+        <span class="card-note" id="reports-count">—</span>
+      </div>
+      <ul class="feed" id="reports-list">
+        <li class="empty">Loading reports…</li>
+      </ul>
+    </section>
+
+    <section class="card span-7">
+      <div class="card-head">
+        <h2 id="detail-name">Area detail</h2>
+        <span id="detail-tier"></span>
+      </div>
+      <p class="detail-sub" id="detail-sub">Select an area from the table or the map.</p>
+      <dl class="kv" id="detail-kv"></dl>
+      <div class="chart-wrap" id="chart-wrap" hidden>
+        <canvas id="before-after-chart"></canvas>
+      </div>
+      <div class="empty chart-empty" id="chart-empty">No before/after data for this area yet.</div>
+      <p class="result-line"><span id="detail-verdict"></span><span id="detail-result"></span></p>
+      <div class="detail-actions">
+        <button class="btn btn-secondary btn-sm" id="mark-fix-btn" type="button">Mark fix implemented</button>
+        <button class="btn btn-secondary btn-sm" id="fast-forward-btn" type="button">Demo: fast-forward 14 days</button>
+      </div>
+      <p class="hint">Fast-forward generates 14 synthetic days so a new fix can be evaluated. Demo helper only.</p>
+    </section>
+
+    <section class="card span-5">
+      <div class="card-head">
+        <h2>Model</h2>
+        <span class="card-note" id="model-meta">—</span>
+      </div>
+      <dl class="model-stats" id="model-stats"></dl>
+      <div class="importance-wrap">
+        <canvas id="importance-chart"></canvas>
+      </div>
+      <p class="hint">The pipeline retrains itself as events arrive — there is no manual retrain button.</p>
+    </section>
+
+    <section class="card span-7">
+      <div class="card-head">
+        <h2>Alerts (SMS preview)</h2>
+        <span class="card-note" id="alert-note">—</span>
+      </div>
+      <div class="sms-list" id="alert-list"></div>
+      <p class="hint">Mock messages for the demo — nothing is sent to real customers.</p>
+    </section>
+
+  </div>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="/static/vendor/leaflet.js"></script>
+<script src="/static/vendor/chart.umd.js"></script>
+<script src="/static/dashboard-charts.js"></script>
+<script src="/static/dashboard.js"></script>
+</body>
+</html>
